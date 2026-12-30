@@ -141,6 +141,11 @@ func TestEPGEvening(t *testing.T) {
 	if tf1.Programmes[0].Title != "Film du soir TF1" || tf1.Programmes[1].Title != "Deuxième programme TF1" {
 		t.Fatalf("unexpected TF1 programmes: %+v", tf1)
 	}
+	// M6 only has a 35 min episode in the slot: kept since the minimum is 30 min.
+	m6 := resp.Channels[2]
+	if m6.ChannelID != "M6.fr" || len(m6.Programmes) != 1 || m6.Programmes[0].Title != "Série courte M6" {
+		t.Fatalf("unexpected M6 evening: %+v", m6)
+	}
 
 	rec = doRequest(t, s.Handler(), http.MethodGet, "/api/epg/evening?date=2026-08-11&channel=France2.fr", nil)
 	var single model.EveningResponse
@@ -183,8 +188,8 @@ func TestEPGEveningMinDuration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if d := stop.Sub(start); d < 40*time.Minute {
-				t.Fatalf("%s %q lasts %s, expected >= 40m", ch.ChannelID, p.Title, d)
+			if d := stop.Sub(start); d < 30*time.Minute {
+				t.Fatalf("%s %q lasts %s, expected >= 30m", ch.ChannelID, p.Title, d)
 			}
 			sIn := start.In(paris)
 			minutes := sIn.Hour()*60 + sIn.Minute()
@@ -192,6 +197,46 @@ func TestEPGEveningMinDuration(t *testing.T) {
 				t.Fatalf("%s %q starts at %s, outside [20:50, 23:50]", ch.ChannelID, p.Title, sIn.Format("15:04"))
 			}
 		}
+	}
+}
+
+// A channel with nothing in the evening slot, or an empty store, must be
+// serialised as empty arrays and never null: the UI iterates over them.
+func TestEPGEveningEmptyListsAreArrays(t *testing.T) {
+	s, _, _, _ := newTestServer(t)
+
+	// No programme starts in the slot on that day: every channel is empty.
+	rec := doRequest(t, s.Handler(), http.MethodGet, "/api/epg/evening?date=2026-08-12", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if bytes.Contains(rec.Body.Bytes(), []byte("null")) {
+		t.Fatalf("unexpected null in response: %s", rec.Body.String())
+	}
+	var resp model.EveningResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Channels == nil || len(resp.Channels) != 3 {
+		t.Fatalf("expected 3 channels, got %+v", resp.Channels)
+	}
+	for _, ch := range resp.Channels {
+		if ch.Programmes == nil {
+			t.Fatalf("%s: programmes should be an empty array, got nil", ch.ChannelID)
+		}
+	}
+
+	// Single channel branch.
+	rec = doRequest(t, s.Handler(), http.MethodGet, "/api/epg/evening?date=2026-08-12&channel=M6.fr", nil)
+	if rec.Code != http.StatusOK || bytes.Contains(rec.Body.Bytes(), []byte("null")) {
+		t.Fatalf("single channel: status %d, body %s", rec.Code, rec.Body.String())
+	}
+
+	// Empty store (first EPG fetch not done yet): channels is an empty array.
+	empty := New(Options{EPGStore: epg.NewStore()})
+	rec = doRequest(t, empty.Handler(), http.MethodGet, "/api/epg/evening", nil)
+	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(`"channels":[]`)) {
+		t.Fatalf("empty store: status %d, body %s", rec.Code, rec.Body.String())
 	}
 }
 

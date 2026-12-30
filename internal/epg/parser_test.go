@@ -21,8 +21,8 @@ func TestParse(t *testing.T) {
 	if len(channels) != 3 {
 		t.Fatalf("expected 3 channels, got %d", len(channels))
 	}
-	if len(programmes) != 6 {
-		t.Fatalf("expected 6 programmes, got %d", len(programmes))
+	if len(programmes) != 7 {
+		t.Fatalf("expected 7 programmes, got %d", len(programmes))
 	}
 
 	tf1 := channels[0]

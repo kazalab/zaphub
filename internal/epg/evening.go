@@ -11,8 +11,10 @@ const (
 	// of the evening slot, expressed in minutes since midnight (20:50 / 23:50).
 	EveningStartMin = 20*60 + 50
 	EveningStartMax = 23*60 + 50
-	// EveningMinDuration is the minimum programme length to keep.
-	EveningMinDuration = 40 * time.Minute
+	// EveningMinDuration is the minimum programme length to keep, to hide
+	// short fillers (weather, lottery, bumpers...) while still listing
+	// 30–35 min episodes (series slots).
+	EveningMinDuration = 30 * time.Minute
 )
 
 var paris = func() *time.Location {

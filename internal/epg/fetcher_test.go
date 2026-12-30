@@ -55,7 +55,7 @@ func TestFetcher(t *testing.T) {
 	if !changed {
 		t.Fatal("expected changed=true on first fetch")
 	}
-	if len(channels) != 3 || len(programmes) != 6 {
+	if len(channels) != 3 || len(programmes) != 7 {
 		t.Fatalf("unexpected parse result: %d channels, %d programmes", len(channels), len(programmes))
 	}
 

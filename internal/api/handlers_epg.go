@@ -70,7 +70,11 @@ func (s *Server) handleEPGEvening(w http.ResponseWriter, r *http.Request) {
 	}
 
 	grouped := epg.EveningProgrammes(s.epgStore.Programmes(), date)
-	resp := model.EveningResponse{Date: date.Format("2006-01-02")}
+	// Allocated (not nil) so an empty result is serialised as [] instead of null.
+	resp := model.EveningResponse{
+		Date:     date.Format("2006-01-02"),
+		Channels: make([]model.EveningChannel, 0),
+	}
 
 	if id := r.URL.Query().Get("channel"); id != "" {
 		ch, ok := s.epgStore.Channel(id)
@@ -90,7 +94,14 @@ func (s *Server) handleEPGEvening(w http.ResponseWriter, r *http.Request) {
 }
 
 func buildEveningChannel(ch model.Channel, progs []epg.Programme) model.EveningChannel {
-	out := model.EveningChannel{ChannelID: ch.ID, ChannelName: ch.Name, Icon: ch.Icon}
+	// Programmes is allocated (not nil) so a channel with nothing in the slot is
+	// serialised as "programmes": [] and never null.
+	out := model.EveningChannel{
+		ChannelID:   ch.ID,
+		ChannelName: ch.Name,
+		Icon:        ch.Icon,
+		Programmes:  make([]model.EveningProgramme, 0, len(progs)),
+	}
 	for _, p := range progs {
 		out.Programmes = append(out.Programmes, toModelEveningProgramme(p))
 	}
@@ -125,7 +136,7 @@ func (s *Server) handleEPGProgrammes(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var progs []model.Programme
+	progs := make([]model.Programme, 0)
 	for _, p := range s.epgStore.Programmes() {
 		if p.Channel != id {
 			continue

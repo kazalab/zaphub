@@ -39,8 +39,10 @@ func TestEveningProgrammes(t *testing.T) {
 		t.Fatalf("France2.fr unexpected selection: %+v", fr2)
 	}
 
-	if m6 := got["M6.fr"]; len(m6) != 0 {
-		t.Fatalf("M6.fr: expected no evening programmes, got %+v", m6)
+	// Only the 35 min episode is kept (Midi M6 is outside the slot).
+	m6 := got["M6.fr"]
+	if len(m6) != 1 || m6[0].Title != "Série courte M6" {
+		t.Fatalf("M6.fr: expected the 35 min episode only, got %+v", m6)
 	}
 }
 
@@ -73,10 +75,12 @@ func TestEveningProgrammesCriteria(t *testing.T) {
 		mk("CH1.fr", "20260811205000 +0200", "20260811215000 +0200", "début pile 20:50"),
 		mk("CH1.fr", "20260811235000 +0200", "20260812005000 +0200", "début pile 23:50"),
 		mk("CH1.fr", "20260811235100 +0200", "20260812015100 +0200", "début 23:51 exclu"),
-		// duration boundary (all start 21:00, 60 min span)
-		mk("CH2.fr", "20260811210000 +0200", "20260811213900 +0200", "39 min exclu"),
-		mk("CH2.fr", "20260811213900 +0200", "20260811222000 +0200", "pile 41 min"),
-		mk("CH2.fr", "20260811222000 +0200", "20260811230000 +0200", "40 min pile"),
+		// duration boundary (29 min excluded, 30 and 31 min kept)
+		mk("CH2.fr", "20260811210000 +0200", "20260811212900 +0200", "29 min exclu"),
+		mk("CH2.fr", "20260811212900 +0200", "20260811220000 +0200", "pile 31 min"),
+		mk("CH2.fr", "20260811220000 +0200", "20260811223000 +0200", "30 min pile"),
+		// short series slot in prime time (e.g. 4 × 35 min episodes) is kept
+		mk("CH4.fr", "20260811211000 +0200", "20260811214500 +0200", "épisode 35 min"),
 		// no limit: three long programmes in the window all returned
 		mk("CH3.fr", "20260811210000 +0200", "20260811230000 +0200", "Long 1"),
 		mk("CH3.fr", "20260811230000 +0200", "20260811235000 +0200", "Long 2"),
@@ -92,8 +96,13 @@ func TestEveningProgrammesCriteria(t *testing.T) {
 	}
 
 	ch2 := got["CH2.fr"]
-	if len(ch2) != 2 || ch2[0].Title != "pile 41 min" || ch2[1].Title != "40 min pile" {
+	if len(ch2) != 2 || ch2[0].Title != "pile 31 min" || ch2[1].Title != "30 min pile" {
 		t.Fatalf("CH2.fr: duration boundary not respected, got %+v", ch2)
+	}
+
+	ch4 := got["CH4.fr"]
+	if len(ch4) != 1 || ch4[0].Title != "épisode 35 min" {
+		t.Fatalf("CH4.fr: 35 min episode not kept, got %+v", ch4)
 	}
 
 	ch3 := got["CH3.fr"]
@@ -114,8 +123,8 @@ func TestStoreNow(t *testing.T) {
 	if p, ok := current["TF1.fr"]; !ok || p.Title != "Film du soir TF1" {
 		t.Fatalf("expected Film du soir TF1 at 21:30, got %+v", p)
 	}
-	if p, ok := current["M6.fr"]; ok {
-		t.Fatalf("M6.fr should have no current programme at 21:30, got %+v", p)
+	if p, ok := current["M6.fr"]; !ok || p.Title != "Série courte M6" {
+		t.Fatalf("expected Série courte M6 on M6.fr at 21:30, got %+v", p)
 	}
 
 	// Crossing midnight: 22:40-00:05 should be active at 23:30

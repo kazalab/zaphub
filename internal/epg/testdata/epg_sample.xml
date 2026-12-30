@@ -34,4 +34,7 @@
   <programme start="20260811120000 +0200" stop="20260811130000 +0200" channel="M6.fr">
     <title lang="fr">Midi M6</title>
   </programme>
+  <programme start="20260811211000 +0200" stop="20260811214500 +0200" channel="M6.fr">
+    <title lang="fr">Série courte M6</title>
+  </programme>
 </tv>
