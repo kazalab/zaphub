@@ -278,6 +278,45 @@ input[type="text"]:focus { border-color: var(--accent); }
   font-size: 0.9rem;
 }
 
+/* Card header with day navigation (Ce soir) */
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.day-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.day-btn {
+  padding: 6px 10px;
+  line-height: 1;
+}
+
+.btn-ghost:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  color: var(--text-dim);
+  border-color: var(--border);
+}
+
+.day-select {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Now playing */
 .now-list {
   display: flex;

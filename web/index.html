@@ -50,8 +50,17 @@
       </div>
 
       <div class="card" id="tvEveningCard" hidden>
-        <h3 class="card-title">Ce soir</h3>
-        <p class="card-subtitle">Les programmes de la soirée</p>
+        <div class="card-head">
+          <div>
+            <h3 class="card-title" id="tvEveningTitle">Ce soir</h3>
+            <p class="card-subtitle" id="tvEveningSubtitle">Les programmes de la soirée</p>
+          </div>
+          <div class="day-nav">
+            <button class="btn-ghost day-btn" id="tvDayPrev" type="button" title="Jour précédent" aria-label="Jour précédent">‹</button>
+            <select class="day-select" id="tvDaySelect" aria-label="Jour"></select>
+            <button class="btn-ghost day-btn" id="tvDayNext" type="button" title="Jour suivant" aria-label="Jour suivant">›</button>
+          </div>
+        </div>
         <div id="tvEvening" class="evening-grid"></div>
       </div>
     </section>

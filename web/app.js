@@ -16,6 +16,11 @@
     tvEvening: $("#tvEvening"),
     tvNowCard: $("#tvNowCard"),
     tvEveningCard: $("#tvEveningCard"),
+    tvEveningTitle: $("#tvEveningTitle"),
+    tvEveningSubtitle: $("#tvEveningSubtitle"),
+    tvDayPrev: $("#tvDayPrev"),
+    tvDayNext: $("#tvDayNext"),
+    tvDaySelect: $("#tvDaySelect"),
     tvSegBtns: $$(".seg-btn"),
     tvFilter: $("#tvFilter"),
     tvRefresh: $("#tvRefresh"),
@@ -35,6 +40,10 @@
 
   let tvFilterValue = "";
   let tvView = "now";
+  // Selected evening day (YYYY-MM-DD, Paris time); null means "today" as
+  // computed by the server. eveningDays is the server-provided navigable list.
+  let eveningDate = null;
+  let eveningDays = [];
 
   // ---------- Utilities ----------
 
@@ -69,6 +78,42 @@
     const s = m[3] ? parseInt(m[3], 10) : 0;
     if (h) return `${h}:${String(min).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
     return `${min}:${String(s).padStart(2, "0")}`;
+  }
+
+  // Days are "YYYY-MM-DD" strings; noon UTC keeps the arithmetic immune to DST.
+
+  function dayDate(day) {
+    return new Date(`${day}T12:00:00Z`);
+  }
+
+  function addDays(day, n) {
+    return new Date(dayDate(day).getTime() + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  }
+
+  function fmtDayShort(day) {
+    return new Intl.DateTimeFormat("fr-FR", {
+      weekday: "short",
+      day: "2-digit",
+      month: "2-digit",
+      timeZone: UI_TIME_ZONE,
+    }).format(dayDate(day));
+  }
+
+  function fmtDayLong(day) {
+    return new Intl.DateTimeFormat("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: UI_TIME_ZONE,
+    }).format(dayDate(day));
+  }
+
+  function dayLabel(day, today) {
+    const short = fmtDayShort(day);
+    if (day === today) return `Aujourd'hui · ${short}`;
+    if (day === addDays(today, -1)) return `Hier · ${short}`;
+    if (day === addDays(today, 1)) return `Demain · ${short}`;
+    return short.charAt(0).toUpperCase() + short.slice(1);
   }
 
   function emptyState(target, msg) {
@@ -237,9 +282,22 @@
     const grid = els.tvEvening;
     loading(grid);
     try {
-      // No date param: the server defaults to today, Paris time (the browser's
-      // UTC date would be off by one day after midnight local time).
-      const resp = await api("/api/epg/evening");
+      // Without a date the server defaults to today, Paris time (the browser's
+      // own UTC date would be off by one day after midnight local time).
+      const resp = await api(eveningDate
+        ? `/api/epg/evening?date=${encodeURIComponent(eveningDate)}`
+        : "/api/epg/evening");
+      const today = resp.today || resp.date;
+      eveningDays = asList(resp.days);
+      if (!eveningDays.includes(eveningDate) && eveningDate !== today) {
+        // First load, or the selected day is no longer covered: fall back to
+        // today. On a stale selection the data just received belongs to the
+        // old day, so reload once.
+        const stale = eveningDate != null;
+        eveningDate = today;
+        if (stale) return loadEvening();
+      }
+      renderDayNav(today);
       const items = asList(resp && resp.channels).filter((c) => filterChannel(c.channel_name || c.channel_id));
       const html = items
         .map((c) => {
@@ -266,6 +324,39 @@
     } catch (e) {
       grid.innerHTML = `<div class="empty-state">Erreur : ${escapeHtml(e.message)}</div>`;
     }
+  }
+
+  // Fills the day list, the arrows and the card title for the selected day.
+  function renderDayNav(today) {
+    const days = eveningDays.includes(eveningDate) ? eveningDays : [eveningDate, ...eveningDays];
+    const idx = days.indexOf(eveningDate);
+    els.tvDaySelect.innerHTML = days
+      .map((d) => `<option value="${d}"${d === eveningDate ? " selected" : ""}>${escapeHtml(dayLabel(d, today))}</option>`)
+      .join("");
+    els.tvDayPrev.disabled = idx <= 0;
+    els.tvDayNext.disabled = idx >= days.length - 1;
+
+    const long = fmtDayLong(eveningDate);
+    let title = `Soirée du ${long}`;
+    let subtitle = `Les programmes de la soirée du ${long}`;
+    if (eveningDate === today) {
+      title = "Ce soir";
+      subtitle = "Les programmes de la soirée";
+    } else if (eveningDate === addDays(today, -1)) {
+      title = "Hier soir";
+      subtitle = "Les programmes de la soirée d'hier";
+    } else if (eveningDate === addDays(today, 1)) {
+      title = "Demain soir";
+      subtitle = "Les programmes de la soirée de demain";
+    }
+    els.tvEveningTitle.textContent = title;
+    els.tvEveningSubtitle.textContent = subtitle;
+  }
+
+  function selectEveningDay(day) {
+    if (!day || day === eveningDate) return;
+    eveningDate = day;
+    loadEvening();
   }
 
   // ---------- Cinéma ----------
@@ -471,6 +562,18 @@
     setTimeout(() => els.tvRefresh.classList.remove("spin"), 500);
     refreshTVView();
   });
+
+  els.tvDayPrev.addEventListener("click", () => {
+    const i = eveningDays.indexOf(eveningDate);
+    if (i > 0) selectEveningDay(eveningDays[i - 1]);
+  });
+
+  els.tvDayNext.addEventListener("click", () => {
+    const i = eveningDays.indexOf(eveningDate);
+    if (i >= 0 && i < eveningDays.length - 1) selectEveningDay(eveningDays[i + 1]);
+  });
+
+  els.tvDaySelect.addEventListener("change", () => selectEveningDay(els.tvDaySelect.value));
 
   els.cinemaRefresh.addEventListener("click", () => {
     els.cinemaRefresh.classList.add("spin");
