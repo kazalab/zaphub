@@ -131,6 +131,15 @@ func TestEPGEvening(t *testing.T) {
 	if resp.Date != "2026-08-11" {
 		t.Fatalf("unexpected date: %s", resp.Date)
 	}
+	// The fixture dates are in the past (the handler uses the real clock), so
+	// the navigable days are empty, but always a list (never null). Today is
+	// the server's date, not the requested one.
+	if resp.Days == nil {
+		t.Fatal("days should be a list, got nil")
+	}
+	if want := time.Now().In(paris).Format("2006-01-02"); resp.Today != want {
+		t.Fatalf("today: got %q, want %q", resp.Today, want)
+	}
 	if len(resp.Channels) != 3 {
 		t.Fatalf("expected 3 channels, got %d", len(resp.Channels))
 	}
@@ -235,7 +244,7 @@ func TestEPGEveningEmptyListsAreArrays(t *testing.T) {
 	// Empty store (first EPG fetch not done yet): channels is an empty array.
 	empty := New(Options{EPGStore: epg.NewStore()})
 	rec = doRequest(t, empty.Handler(), http.MethodGet, "/api/epg/evening", nil)
-	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(`"channels":[]`)) {
+	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(`"days":[]`)) || !bytes.Contains(rec.Body.Bytes(), []byte(`"channels":[]`)) || !bytes.Contains(rec.Body.Bytes(), []byte(`"today":"`)) {
 		t.Fatalf("empty store: status %d, body %s", rec.Code, rec.Body.String())
 	}
 }

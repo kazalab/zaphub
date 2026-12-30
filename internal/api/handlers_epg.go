@@ -59,7 +59,8 @@ func buildNowEntry(ch model.Channel, p epg.Programme) nowEntry {
 }
 
 func (s *Server) handleEPGEvening(w http.ResponseWriter, r *http.Request) {
-	date := time.Now().In(paris)
+	now := time.Now().In(paris)
+	date := now
 	if d := r.URL.Query().Get("date"); d != "" {
 		t, err := time.ParseInLocation("2006-01-02", d, paris)
 		if err != nil {
@@ -69,10 +70,19 @@ func (s *Server) handleEPGEvening(w http.ResponseWriter, r *http.Request) {
 		date = t
 	}
 
-	grouped := epg.EveningProgrammes(s.epgStore.Programmes(), date)
-	// Allocated (not nil) so an empty result is serialised as [] instead of null.
+	programmes := s.epgStore.Programmes()
+	grouped := epg.EveningProgrammes(programmes, date)
+	// Navigable days: yesterday (when still covered) up to the end of the EPG
+	// coverage, whatever the requested date.
+	days := epg.EveningDays(programmes, now.AddDate(0, 0, -1))
+
+	// Channels is allocated (not nil) so an empty result is serialised as []
+	// instead of null. Today is the server's own "now" (Paris date), so the UI
+	// can label the days relative to it whatever the requested date is.
 	resp := model.EveningResponse{
 		Date:     date.Format("2006-01-02"),
+		Today:    now.Format("2006-01-02"),
+		Days:     days,
 		Channels: make([]model.EveningChannel, 0),
 	}
 

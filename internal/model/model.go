@@ -49,8 +49,15 @@ type EveningChannel struct {
 	Programmes  []EveningProgramme `json:"programmes"`
 }
 
+// EveningResponse is the evening programme list of Date, per channel. Today
+// is the server's current date (Paris time), independent of Date, so the UI
+// can label the days relative to it. Days lists the navigable dates
+// (YYYY-MM-DD, Paris time) with evening programmes, from yesterday (when
+// covered) to the end of the EPG coverage.
 type EveningResponse struct {
 	Date     string           `json:"date"`
+	Today    string           `json:"today"`
+	Days     []string         `json:"days"`
 	Channels []EveningChannel `json:"channels"`
 }
 
