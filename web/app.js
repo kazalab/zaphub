@@ -3,6 +3,9 @@
 
   const REFRESH_MS = 5 * 60 * 1000;
   const UNKNOWN_CHANNEL = "Chaîne inconnue";
+  // The EPG is Paris-based: always display Paris time, whatever the browser's
+  // own time zone is (UTC server, VM, browsing from abroad...).
+  const UI_TIME_ZONE = "Europe/Paris";
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -43,7 +46,7 @@
 
   function fmtTime(rfc3339) {
     const d = new Date(rfc3339);
-    return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: UI_TIME_ZONE });
   }
 
   function fmtDateTime(rfc3339) {
@@ -53,6 +56,7 @@
       month: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
+      timeZone: UI_TIME_ZONE,
     });
   }
 
@@ -86,13 +90,23 @@
 
   async function api(url, opts) {
     const res = await fetch(url, opts);
+    if (res.status === 204) return null; // DELETE: no content, nothing to parse
     const ct = res.headers.get("content-type") || "";
     const body = ct.includes("json") ? await res.json().catch(() => null) : null;
     if (!res.ok) {
       const msg = body && body.error ? body.error : `Erreur HTTP ${res.status}`;
       throw new Error(msg);
     }
+    if (body == null) {
+      throw new Error(`Réponse vide ou non JSON (HTTP ${res.status})`);
+    }
     return body;
+  }
+
+  // The API sends arrays, never null, but a malformed answer must not break a
+  // whole tab: fall back to an empty list.
+  function asList(value) {
+    return Array.isArray(value) ? value : [];
   }
 
   // ---------- Health / status ----------
@@ -189,7 +203,7 @@
     loading(list);
     try {
       const entries = await api("/api/epg/now");
-      const html = entries
+      const html = asList(entries)
         .filter((e) => filterChannel(e.channel_name || e.channel_id))
         .map((e) => {
           const p = e.programme;
@@ -223,12 +237,13 @@
     const grid = els.tvEvening;
     loading(grid);
     try {
-      const today = new Date().toISOString().slice(0, 10);
-      const resp = await api(`/api/epg/evening?date=${today}`);
-      const items = resp.channels.filter((c) => filterChannel(c.channel_name || c.channel_id));
+      // No date param: the server defaults to today, Paris time (the browser's
+      // UTC date would be off by one day after midnight local time).
+      const resp = await api("/api/epg/evening");
+      const items = asList(resp && resp.channels).filter((c) => filterChannel(c.channel_name || c.channel_id));
       const html = items
         .map((c) => {
-          const progs = c.programmes
+          const progs = asList(c.programmes)
             .map((p) => `<div class="evening-prog">
                 ${progPoster(p)}
                 <div class="evening-prog-time">${fmtTime(p.start)} – ${fmtTime(p.stop)}</div>
@@ -242,7 +257,7 @@
             : `<div style="width:32px;height:32px;border-radius:6px;background:#fff;"></div>`;
           return `<div class="evening-card">
             <div class="evening-head">${icon}<div class="evening-ch-name">${escapeHtml(c.channel_name || c.channel_id)}</div></div>
-            ${progs}
+            ${progs || `<div class="now-empty">Aucun programme ce soir</div>`}
           </div>`;
         })
         .join("");
@@ -260,7 +275,7 @@
     loading(grid);
     try {
       const releases = await api("/api/cinema/releases");
-      const html = releases
+      const html = asList(releases)
         .map((r) => {
           const poster = r.poster
             ? `<img class="film-poster" src="${escapeHtml(r.poster)}" alt="" loading="lazy" onerror="this.style.display='none'">`
@@ -302,7 +317,7 @@
     loading(cont);
     try {
       const channels = await api("/api/youtube/channels");
-      const html = channels
+      const html = asList(channels)
         .map((c) => {
           const name = c.name || UNKNOWN_CHANNEL;
           return `<div class="channel-row">
@@ -328,7 +343,7 @@
     loading(grid);
     try {
       const videos = await api("/api/youtube/videos?limit=50");
-      const html = videos
+      const html = asList(videos)
         .map((v) => {
           const thumb = v.thumbnail
             ? `<div style="position:relative">
