@@ -5,7 +5,7 @@ yq = "latest"
 
 [env]
 DAGGER_NO_NAG = "1"
-GO_VERSION = "{{ exec(command='awk', args=['/^go/ { print $2 }', 'go.mod']) }}"
+GO_VERSION = "1.26.7"
 
 [tasks.bootstrap]
 description = "Install required tools and Go dependencies"
