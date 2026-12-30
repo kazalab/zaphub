@@ -3,6 +3,7 @@ package epg
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -108,6 +109,58 @@ func TestEveningProgrammesCriteria(t *testing.T) {
 	ch3 := got["CH3.fr"]
 	if len(ch3) != 3 || ch3[0].Title != "Long 1" || ch3[1].Title != "Long 2" || ch3[2].Title != "Long 3" {
 		t.Fatalf("CH3.fr: no-limit selection not respected, got %+v", ch3)
+	}
+}
+
+func TestEveningDays(t *testing.T) {
+	mk := func(ch, start, stop, title string) Programme {
+		return Programme{
+			Channel: ch,
+			Start:   mustTime(t, start),
+			Stop:    mustTime(t, stop),
+			Title:   title,
+		}
+	}
+	progs := []Programme{
+		mk("CH1.fr", "20260810210000 +0200", "20260810223000 +0200", "soir du 10"),
+		mk("CH2.fr", "20260810211000 +0200", "20260810214500 +0200", "soir du 10 aussi"),
+		mk("CH1.fr", "20260811210000 +0200", "20260811223000 +0200", "soir du 11"),
+		// not eligible: before the window, outside the slot, too short
+		mk("CH1.fr", "20260809210000 +0200", "20260809223000 +0200", "soir du 9"),
+		mk("CH1.fr", "20260812190000 +0200", "20260812230000 +0200", "trop tôt le 12"),
+		mk("CH1.fr", "20260812100000 +0200", "20260812123000 +0200", "midi le 12"),
+		mk("CH3.fr", "20260812210000 +0200", "20260812212900 +0200", "trop court le 12"),
+	}
+
+	check := func(from string, want ...string) {
+		t.Helper()
+		got := EveningDays(progs, mustTime(t, from))
+		if got == nil {
+			t.Fatalf("from %s: expected a list, got nil", from)
+		}
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Fatalf("from %s: got %v, want %v", from, got, want)
+		}
+	}
+	// The caller decides how far back the navigation goes (the API passes
+	// "yesterday"): here the window starts on the 11th, so no 10th.
+	check("20260811003000 +0200", "2026-08-11")
+	// Caller including the day before gets the 10th too; dates unique and sorted.
+	check("20260810235900 +0200", "2026-08-10", "2026-08-11")
+	// Nothing eligible: empty list, never nil.
+	check("20260812000000 +0200")
+
+	// Fixture: only the 11th has evening programmes.
+	fixture, err := loadFixture(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtureDays := EveningDays(fixture, mustTime(t, "20260811120000 +0200"))
+	if strings.Join(fixtureDays, ",") != "2026-08-11" {
+		t.Fatalf("fixture from the 11th: got %v", fixtureDays)
+	}
+	if d := EveningDays(fixture, mustTime(t, "20260812000000 +0200")); d == nil || len(d) != 0 {
+		t.Fatalf("fixture from the 12th: expected an empty list, got %v", d)
 	}
 }
 
