@@ -1,11 +1,10 @@
 [tools]
-dagger = "0.21.9"
-go = "1.26.7"
+go = "1.26.12"
 yq = "latest"
 
 [env]
 DAGGER_NO_NAG = "1"
-GO_VERSION = "1.26.7"
+GO_VERSION = "1.26.12"
 
 [tasks.bootstrap]
 description = "Install required tools and Go dependencies"
